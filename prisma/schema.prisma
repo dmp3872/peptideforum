@@ -1,0 +1,189 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  bio           String?
+  username      String?   @unique
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  posts         Post[]
+  protocols     Protocol[]
+  comments      Comment[]
+  likes         Like[]
+  followers     Follow[]   @relation("Following")
+  following     Follow[]   @relation("Follower")
+  savedPosts    SavedPost[]
+  savedProtocols SavedProtocol[]
+
+  @@map("users")
+}
+
+model Post {
+  id          String    @id @default(cuid())
+  title       String
+  content     String
+  image       String?
+  published   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  authorId    String
+
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments    Comment[]
+  likes       Like[]
+  peptides    PeptideOnPost[]
+  savedBy     SavedPost[]
+
+  @@map("posts")
+}
+
+model Protocol {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  content     String
+  duration    String?
+  difficulty  String?   // Beginner, Intermediate, Advanced
+  published   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  authorId    String
+
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  peptides    PeptideOnProtocol[]
+  savedBy     SavedProtocol[]
+
+  @@map("protocols")
+}
+
+model Peptide {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String
+  benefits    String[]
+  sideEffects String[]
+  dosageMin   Float?
+  dosageMax   Float?
+  dosageUnit  String?   // mg, mcg, IU
+  halfLife    String?
+  research    String?   // Links to research
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  posts       PeptideOnPost[]
+  protocols   PeptideOnProtocol[]
+
+  @@map("peptides")
+}
+
+model PeptideOnPost {
+  id        String   @id @default(cuid())
+  postId    String
+  peptideId String
+  dosage    String?
+  frequency String?
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  peptide   Peptide  @relation(fields: [peptideId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, peptideId])
+  @@map("peptide_on_post")
+}
+
+model PeptideOnProtocol {
+  id         String   @id @default(cuid())
+  protocolId String
+  peptideId  String
+  dosage     String
+  frequency  String
+  timing     String?
+  notes      String?
+
+  protocol   Protocol @relation(fields: [protocolId], references: [id], onDelete: Cascade)
+  peptide    Peptide  @relation(fields: [peptideId], references: [id], onDelete: Cascade)
+
+  @@unique([protocolId, peptideId])
+  @@map("peptide_on_protocol")
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  postId    String
+  authorId  String
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  postId    String
+  userId    String
+
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("likes")
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+model SavedPost {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@map("saved_posts")
+}
+
+model SavedProtocol {
+  id         String   @id @default(cuid())
+  userId     String
+  protocolId String
+  createdAt  DateTime @default(now())
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  protocol   Protocol @relation(fields: [protocolId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, protocolId])
+  @@map("saved_protocols")
+}
